@@ -1,0 +1,59 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+dist/
+build/
+
+# env and secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*secrets*
+*credential*
+*credentials*
+*token*
+service-account*.json
+google-service-account*.json
+
+# local database and generated media
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+prisma/dev.db
+prisma/dev.db-journal
+public/uploads/
+
+# logs and reports
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+coverage/
+playwright-report/
+test-results/
+
+# cache
+.turbo/
+.cache/
+.eslintcache
+*.tsbuildinfo
+
+# deploy/local tooling
+.vercel/
+.netlify/
+
+# OS/editor
+.DS_Store
+Thumbs.db

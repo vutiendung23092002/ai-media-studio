@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model AppSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  secret    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AiModelProfile {
+  id          String   @id @default(cuid())
+  name        String
+  source      String
+  gender      String?
+  heightCm    Int?
+  weightKg    Int?
+  bodyShape   String?
+  note        String?
+  prompt      String?
+  imageUrl    String
+  localPath   String?
+  driveFileId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  mediaAssets MediaAsset[]
+}
+
+model MediaAsset {
+  id             String          @id @default(cuid())
+  type           String
+  title          String?
+  content        String?
+  prompt         String?
+  localPath      String?
+  previewUrl     String?
+  driveUrl       String?
+  driveFileId    String?
+  mimeType       String?
+  status         String          @default("draft")
+  modelProfileId String?
+  modelProfile   AiModelProfile? @relation(fields: [modelProfileId], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  sheetRecord SheetRecord?
+  socialPosts SocialPost[]
+}
+
+model SheetRecord {
+  id          String     @id @default(cuid())
+  mediaId     String     @unique
+  media       MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  sheetId     String
+  rowIndex    Int?
+  stt         Int?
+  createdTime DateTime   @default(now())
+  note        String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model SocialPost {
+  id        String     @id @default(cuid())
+  mediaId   String
+  media     MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  platform  String
+  postUrl   String?
+  status    String     @default("draft")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model ModelProviderConfig {
+  id              String   @id @default(cuid())
+  featureType     String
+  provider        String   @default("openai")
+  endpointMode    String   @default("api")
+  baseUrl         String?
+  modelId         String?
+  endpoint        String?
+  requestTemplate String?
+  responsePath    String?
+  isDefault       Boolean  @default(false)
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model GoogleToken {
+  id           String    @id @default(cuid())
+  accessToken  String
+  refreshToken String?
+  expiryDate   DateTime?
+  scope        String?
+  tokenType    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1280" viewBox="0 0 960 1280" role="img" aria-label="AI model placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071024"/>
+      <stop offset="0.52" stop-color="#101d46"/>
+      <stop offset="1" stop-color="#241356"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38F8FF"/>
+      <stop offset="0.5" stop-color="#42A5FF"/>
+      <stop offset="1" stop-color="#8B5CFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="1280" fill="url(#bg)"/>
+  <path d="M110 140H850V1140H110Z" fill="none" stroke="#78b4ff" stroke-opacity="0.26" stroke-width="3"/>
+  <circle cx="480" cy="365" r="112" fill="url(#accent)" opacity="0.88"/>
+  <path d="M305 1020C322 806 369 562 480 562C591 562 638 806 655 1020Z" fill="url(#accent)" opacity="0.58"/>
+  <path d="M250 1060H710" stroke="#38F8FF" stroke-opacity="0.52" stroke-width="8" stroke-linecap="round"/>
+  <text x="480" y="1185" text-anchor="middle" fill="#F5F7FF" font-family="Arial, sans-serif" font-size="34" font-weight="700" letter-spacing="8">AI MODEL</text>
+</svg>

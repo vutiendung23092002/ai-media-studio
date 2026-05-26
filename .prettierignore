@@ -1,0 +1,7 @@
+node_modules
+.next
+out
+package-lock.json
+prisma/migrations
+public/uploads
+docs

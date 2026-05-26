@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: #050816;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(5, 8, 22, 1) 0%,
+    rgba(7, 16, 36, 1) 46%,
+    rgba(16, 11, 35, 1) 100%
+  );
+  color: #f5f7ff;
+}
+
+body::before {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  content: "";
+  background-image:
+    linear-gradient(rgba(66, 165, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(139, 92, 255, 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: linear-gradient(to bottom, black, transparent 82%);
+}
+
+::selection {
+  background: rgba(56, 248, 255, 0.28);
+  color: #f5f7ff;
+}
