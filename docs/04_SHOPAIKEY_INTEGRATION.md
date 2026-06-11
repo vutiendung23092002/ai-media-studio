@@ -22,6 +22,29 @@ API endpoint:    https://api.shopaikey.com/v1
 Direct endpoint: https://direct.shopaikey.com/v1
 ```
 
+### Gemini image endpoint notes
+
+For `google_genai` / Gemini image models:
+
+```txt
+baseUrl: https://direct.shopaikey.com
+endpointPath: empty unless model docs require a path
+```
+
+Never append `/v1` for `google_genai`. `/v1` is only for OpenAI-compatible endpoints.
+
+Default informational configs:
+
+```txt
+model_generation -> gemini-2.5-flash-image     -> Gemini 2.5 Flash Image     -> ~$0.15 / image
+model_generation -> gemini-3-pro-image-preview -> Gemini 3 Pro Image Preview -> ~$0.525 / image
+try_on           -> gemini-2.5-flash-image     -> Gemini 2.5 Flash Image     -> ~$0.15 / image
+```
+
+`endpointPath` is optional. If empty, the final URL is exactly `baseUrl`. If present, final URL is `baseUrl + endpointPath` with double slashes avoided.
+
+For `google_genai`, `requestTemplate` is required unless a future adapter explicitly maps the body. The app must not silently send the OpenAI image body to Gemini models.
+
 Dùng cho các model OpenAI-compatible và các model media được expose qua OpenAI format.
 
 ### Anthropic-compatible
@@ -261,3 +284,31 @@ Các lỗi cần xử lý:
 - Rate limit.
 - Invalid response format.
 - Media generation failed.
+
+## 8. Model selection and pricing display
+
+Provider configs can include user-editable display metadata:
+
+```txt
+displayName
+estimatedPrice
+pricePerImage
+priceCurrency
+priceUnit
+qualityLabel
+sortOrder
+```
+
+The UI may show estimated pricing beside model options for `model_generation`, `image`, and `try_on`. This pricing is configured by the user in Settings and is not realtime ShopAIKey pricing.
+
+Do not hardcode prices in generation logic. If ShopAIKey pricing changes, update the config in Settings.
+
+Generation routes can receive `providerConfigId`. If present, the backend uses that exact enabled config; otherwise it uses the feature default.
+
+Default informational `model_generation` configs may be seeded:
+
+```txt
+nano-banana     -> Nano Banana     -> Cheap / testing
+nano-banana-2   -> Nano Banana 2   -> Balanced / recommended
+nano-banana-pro -> Nano Banana Pro -> Higher / best quality
+```

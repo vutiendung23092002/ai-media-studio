@@ -87,6 +87,14 @@ model ModelProviderConfig {
   endpointMode    String   @default("api")
   baseUrl         String?
   modelId         String?
+  displayName     String?
+  estimatedPrice  String?
+  pricePerImage   Float?
+  priceCurrency   String?
+  priceUnit       String?
+  qualityLabel    String?
+  sortOrder       Int?
+  endpointPath    String?
   endpoint        String?
   requestTemplate String?
   responsePath    String?

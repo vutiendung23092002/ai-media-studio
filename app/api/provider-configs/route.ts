@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 
 import {
   createProviderConfig,
+  ensureDefaultModelGenerationProviderConfigs,
   ensureDefaultTryOnProviderConfig,
   listProviderConfigs,
 } from "@/lib/provider-configs";
@@ -18,6 +19,14 @@ export async function GET(request: Request) {
 
     if (featureType === "try_on") {
       await ensureDefaultTryOnProviderConfig();
+    }
+
+    if (featureType === "model_generation") {
+      await ensureDefaultModelGenerationProviderConfigs();
+    }
+
+    if (!featureType) {
+      await ensureDefaultModelGenerationProviderConfigs();
     }
 
     const configs = await listProviderConfigs(featureType);

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
 import { buttonClassName } from "@/components/ui/button";
 

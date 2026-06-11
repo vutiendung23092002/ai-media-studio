@@ -4,12 +4,14 @@ import { FormEvent, useMemo, useState } from "react";
 import { Bot, ImageUp, Save } from "lucide-react";
 
 import { ImageUploadInput } from "@/components/models/image-upload-input";
+import { ProviderConfigSelect } from "@/components/provider-config/provider-config-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ModelProfileDto } from "@/lib/model-types";
+import type { ProviderConfigDto } from "@/lib/provider-config-types";
 import { defaultPrompts } from "@/lib/prompts";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +40,9 @@ const initialFields = {
 export function ModelForm({ onCreated }: ModelFormProps) {
   const [source, setSource] = useState<SourceMode>("uploaded");
   const [fields, setFields] = useState(initialFields);
+  const [providerConfigId, setProviderConfigId] = useState("");
+  const [selectedProviderConfig, setSelectedProviderConfig] =
+    useState<ProviderConfigDto | null>(null);
   const [image, setImage] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -62,6 +67,7 @@ export function ModelForm({ onCreated }: ModelFormProps) {
   function resetForm() {
     setFields(initialFields);
     setImage(null);
+    setProviderConfigId("");
   }
 
   function validateClient() {
@@ -79,6 +85,18 @@ export function ModelForm({ onCreated }: ModelFormProps) {
 
     if (source === "ai_generated" && !fields.prompt.trim()) {
       return "Prompt is required";
+    }
+
+    if (source === "ai_generated" && !providerConfigId) {
+      return "Chưa chọn model tạo người mẫu";
+    }
+
+    if (
+      source === "ai_generated" &&
+      selectedProviderConfig?.provider === "google_genai" &&
+      !selectedProviderConfig.requestTemplate
+    ) {
+      return "Model Gemini cần requestTemplate. Vào Settings để cấu hình body/endpoint cho model này.";
     }
 
     return "";
@@ -118,6 +136,7 @@ export function ModelForm({ onCreated }: ModelFormProps) {
         weightKg: fields.weightKg || undefined,
         bodyShape: fields.bodyShape || undefined,
         prompt: fields.prompt,
+        providerConfigId: providerConfigId || undefined,
         note: fields.note || undefined,
       }),
     });
@@ -260,14 +279,28 @@ export function ModelForm({ onCreated }: ModelFormProps) {
             disabled={saving}
           />
         ) : (
-          <Textarea
-            id="model-prompt"
-            label="Default Vietnamese Prompt"
-            value={fields.prompt}
-            onChange={(event) => updateField("prompt", event.target.value)}
-            disabled={saving}
-            className="min-h-48"
-          />
+          <div className="grid gap-4">
+            <ProviderConfigSelect
+              featureType="model_generation"
+              fallbackFeatureType="image"
+              value={providerConfigId}
+              onChange={setProviderConfigId}
+              onSelectedConfigChange={setSelectedProviderConfig}
+              label="AI Model"
+              helperText="Giá hiển thị là ước tính do user cấu hình trong Settings."
+              required
+              disabled={saving}
+              emptyMessage="Chưa cấu hình model tạo người mẫu. Vào Settings để thêm model_generation config."
+            />
+            <Textarea
+              id="model-prompt"
+              label="Default Vietnamese Prompt"
+              value={fields.prompt}
+              onChange={(event) => updateField("prompt", event.target.value)}
+              disabled={saving}
+              className="min-h-48"
+            />
+          </div>
         )}
 
         <Textarea

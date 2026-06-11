@@ -9,13 +9,13 @@ import {
 } from "@/components/generate/generation-preview";
 import { ModelPicker } from "@/components/generate/model-picker";
 import { PromptPresetSelect } from "@/components/generate/prompt-preset-select";
+import { ProviderConfigSelect } from "@/components/provider-config/provider-config-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FilePicker } from "@/components/ui/file-picker";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ModelProfileDto } from "@/lib/model-types";
-import type { ProviderConfigDto } from "@/lib/provider-config-types";
 
 type ApiResponse<T> = {
   ok: boolean;
@@ -25,30 +25,23 @@ type ApiResponse<T> = {
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
-function configLabel(config: ProviderConfigDto) {
-  const model = config.modelId || "modelId not configured";
-  return `${config.featureType}: ${model} (${config.provider}/${config.endpointMode})`;
-}
-
 function isValidImage(file: File | null) {
-  return Boolean(file && file.type.startsWith("image/") && file.size <= MAX_IMAGE_SIZE);
+  return Boolean(
+    file && file.type.startsWith("image/") && file.size <= MAX_IMAGE_SIZE,
+  );
 }
 
 export function TryOnForm() {
   const [models, setModels] = useState<ModelProfileDto[]>([]);
-  const [configs, setConfigs] = useState<ProviderConfigDto[]>([]);
   const [selectedModelId, setSelectedModelId] = useState("");
   const [providerConfigId, setProviderConfigId] = useState("");
   const [productImage, setProductImage] = useState<File | null>(null);
   const [backgroundImage, setBackgroundImage] = useState<File | null>(null);
   const [promptPreset, setPromptPreset] = useState("Studio thời trang");
-  const [promptMode, setPromptMode] = useState<"default" | "custom">(
-    "default",
-  );
+  const [promptMode, setPromptMode] = useState<"default" | "custom">("default");
   const [customPrompt, setCustomPrompt] = useState("");
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [modelsLoading, setModelsLoading] = useState(true);
-  const [configsLoading, setConfigsLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -78,75 +71,9 @@ export function TryOnForm() {
     });
   }, []);
 
-  useEffect(() => {
-    queueMicrotask(async () => {
-      try {
-        const [tryOnRes, imageRes] = await Promise.all([
-          fetch("/api/provider-configs?featureType=try_on"),
-          fetch("/api/provider-configs?featureType=image"),
-        ]);
-        const [tryOnJson, imageJson] = (await Promise.all([
-          tryOnRes.json(),
-          imageRes.json(),
-        ])) as [
-          ApiResponse<ProviderConfigDto[]>,
-          ApiResponse<ProviderConfigDto[]>,
-        ];
-
-        if (!tryOnJson.ok || !imageJson.ok) {
-          throw new Error(
-            tryOnJson.error ||
-              imageJson.error ||
-              "Unable to load provider configs",
-          );
-        }
-
-        const combined = [
-          ...(tryOnJson.data || []),
-          ...(imageJson.data || []),
-        ].filter(
-          (config, index, list) =>
-            list.findIndex((item) => item.id === config.id) === index,
-        );
-
-        setConfigs(combined);
-
-        const preferred =
-          combined.find(
-            (config) =>
-              config.featureType === "try_on" &&
-              config.isDefault &&
-              config.modelId,
-          ) ||
-          combined.find(
-            (config) => config.featureType === "try_on" && config.modelId,
-          ) ||
-          combined.find(
-            (config) => config.featureType === "image" && config.modelId,
-          ) ||
-          combined.find((config) => config.featureType === "try_on") ||
-          combined[0];
-
-        setProviderConfigId(preferred?.id || "");
-      } catch (loadError) {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Unable to load provider configs",
-        );
-      } finally {
-        setConfigsLoading(false);
-      }
-    });
-  }, []);
-
   const selectedModel = useMemo(
     () => models.find((model) => model.id === selectedModelId) || null,
     [models, selectedModelId],
-  );
-  const selectedConfig = useMemo(
-    () => configs.find((config) => config.id === providerConfigId) || null,
-    [configs, providerConfigId],
   );
 
   async function generate(event: FormEvent<HTMLFormElement>) {
@@ -162,6 +89,11 @@ export function TryOnForm() {
 
     if (!productImage) {
       setError("Please upload a product image");
+      return;
+    }
+
+    if (!providerConfigId) {
+      setError("Please select an AI model");
       return;
     }
 
@@ -182,7 +114,7 @@ export function TryOnForm() {
       formData.set("modelId", selectedModel.id);
       formData.set("productImage", productImage);
       if (backgroundImage) formData.set("backgroundImage", backgroundImage);
-      if (providerConfigId) formData.set("providerConfigId", providerConfigId);
+      formData.set("providerConfigId", providerConfigId);
       formData.set("promptPreset", promptPreset);
       formData.set("aspectRatio", "16:9");
       if (promptMode === "custom") {
@@ -219,6 +151,10 @@ export function TryOnForm() {
     setSaveMessage("");
 
     try {
+      const providerName =
+        result.provider?.displayName ||
+        result.provider?.modelId ||
+        "default provider config";
       const res = await fetch("/api/google/drive/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -232,7 +168,7 @@ export function TryOnForm() {
           modelName: result.model.name,
           content: result.prompt,
           status: "generated",
-          note: `Try-on via ${selectedConfig ? configLabel(selectedConfig) : "default provider config"}`,
+          note: `Try-on via ${providerName}`,
         }),
       });
       const json = (await res.json()) as ApiResponse<{
@@ -322,25 +258,21 @@ export function TryOnForm() {
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <Select
-              label="Provider config"
+            <ProviderConfigSelect
+              featureType="try_on"
+              fallbackFeatureType="image"
               value={providerConfigId}
-              onChange={(event) => setProviderConfigId(event.target.value)}
-              disabled={configsLoading || generating}
-              hint={
-                selectedConfig && !selectedConfig.modelId
-                  ? "Model ID is empty. Fill it in Settings before generating."
-                  : undefined
-              }
-            >
-              <option value="">Use server default try_on/image config</option>
-              {configs.map((config) => (
-                <option key={config.id} value={config.id}>
-                  {configLabel(config)}
-                </option>
-              ))}
-            </Select>
-            <PromptPresetSelect value={promptPreset} onChange={setPromptPreset} />
+              onChange={setProviderConfigId}
+              label="AI Model"
+              helperText="Giá hiển thị là ước tính do user cấu hình trong Settings."
+              required
+              disabled={generating}
+              emptyMessage="Chưa cấu hình model try_on/image. Vào Settings để thêm provider config."
+            />
+            <PromptPresetSelect
+              value={promptPreset}
+              onChange={setPromptPreset}
+            />
           </div>
 
           <Select
@@ -369,11 +301,13 @@ export function TryOnForm() {
             <Button
               type="submit"
               icon={<Sparkles size={16} />}
-              disabled={generating || modelsLoading || configsLoading}
+              disabled={generating || modelsLoading}
             >
               {generating ? "Generating" : "Generate Try-On"}
             </Button>
-            {error ? <span className="text-sm text-red-300">{error}</span> : null}
+            {error ? (
+              <span className="text-sm text-red-300">{error}</span>
+            ) : null}
           </div>
         </Card>
       </form>
@@ -381,7 +315,6 @@ export function TryOnForm() {
       <div className="xl:sticky xl:top-6 xl:self-start">
         <GenerationPreview
           result={result}
-          providerLabel={selectedConfig ? configLabel(selectedConfig) : ""}
           saving={saving}
           saveMessage={saveMessage}
           onSave={saveToDrive}

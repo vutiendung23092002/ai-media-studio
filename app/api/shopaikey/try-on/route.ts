@@ -153,6 +153,7 @@ export async function POST(request: Request) {
         imageUrl: result.url,
         base64: result.base64,
         mimeType: result.mimeType || "image/png",
+        provider: result.providerInfo,
         prompt,
         promptPreset,
         aspectRatio,
@@ -182,6 +183,7 @@ export async function POST(request: Request) {
           error instanceof Error
             ? error.message
             : "Unable to generate fashion try-on image",
+        debug: error instanceof ProviderError ? error.raw : undefined,
       },
       { status },
     );

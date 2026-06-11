@@ -2,6 +2,7 @@ import "server-only";
 
 import type {
   FeatureType,
+  ProviderConfigPublicInfo,
   ProviderConfigDto,
   ShopAIKeyEndpointMode,
   ShopAIKeyProvider,
@@ -9,6 +10,7 @@ import type {
 import {
   getDefaultProviderConfig,
   getProviderConfig,
+  toProviderPublicInfo,
 } from "@/lib/provider-configs";
 import type { ModelProfileDto } from "@/lib/model-types";
 import { getServerSettings, settingKeys } from "@/lib/settings";
@@ -19,6 +21,7 @@ export type GeneratedResult = {
   base64?: string;
   text?: string;
   mimeType?: string;
+  providerInfo?: ProviderConfigPublicInfo;
   raw: unknown;
 };
 
@@ -30,15 +33,17 @@ export type GenerateModelImageInput = {
   bodyShape?: string;
   prompt: string;
   note?: string;
+  configId?: string;
 };
 
 export type GenerateModelImageResult = {
   imageUrl: string;
   prompt: string;
   raw: {
-    provider: "phase_2_placeholder";
+    provider: "phase_2_placeholder" | "shopaikey";
     input: GenerateModelImageInput;
   };
+  providerInfo?: ProviderConfigPublicInfo;
 };
 
 export class ProviderError extends Error {
@@ -65,6 +70,19 @@ type CallInput = {
   payload: Record<string, unknown>;
   expectedType: GeneratedResult["type"];
   timeoutMs?: number;
+};
+
+type SafeProviderDebug = {
+  featureType: string;
+  provider: string;
+  endpointMode: string;
+  baseUrl: string;
+  endpointPath: string;
+  finalUrl: string;
+  modelId: string;
+  responseStatus?: number;
+  responseBody?: unknown;
+  message: string;
 };
 
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -252,9 +270,49 @@ function normalizeExtractedResult(
 function defaultEndpointForFeature(featureType: FeatureType) {
   if (featureType === "image") return "/images/generations";
   if (featureType === "try_on") return "/images/generations";
+  if (featureType === "model_generation") return "/images/generations";
   if (featureType === "content") return "/chat/completions";
   if (featureType === "tts") return "/audio/speech";
   return "";
+}
+
+function defaultEndpointForConfig(config: ProviderConfigDto) {
+  if (config.provider === "google_genai") {
+    return "";
+  }
+
+  return defaultEndpointForFeature(config.featureType as FeatureType);
+}
+
+function normalizeProviderBaseUrl(provider: string, baseUrl: string) {
+  if (provider === "google_genai" || provider === "anthropic") {
+    return baseUrl.replace(/\/v1\/?$/i, "");
+  }
+
+  return baseUrl;
+}
+
+function safeDebug(input: {
+  config: ProviderConfigDto;
+  baseUrl: string;
+  endpointPath: string;
+  finalUrl: string;
+  message: string;
+  responseStatus?: number;
+  responseBody?: unknown;
+}): SafeProviderDebug {
+  return {
+    featureType: input.config.featureType,
+    provider: input.config.provider,
+    endpointMode: input.config.endpointMode,
+    baseUrl: input.baseUrl,
+    endpointPath: input.endpointPath,
+    finalUrl: input.finalUrl,
+    modelId: input.config.modelId,
+    responseStatus: input.responseStatus,
+    responseBody: input.responseBody,
+    message: input.message,
+  };
 }
 
 function defaultPayloadForFeature(
@@ -276,7 +334,7 @@ function defaultPayloadForFeature(
     };
   }
 
-  if (featureType === "image") {
+  if (featureType === "image" || featureType === "model_generation") {
     return {
       model: config.modelId,
       prompt: String(payload.prompt || ""),
@@ -359,19 +417,39 @@ export async function callShopAIKey({
   }
 
   const apiKey = await getShopAIKeyApiKey();
-  const baseUrl =
+  const configuredBaseUrl =
     config.baseUrl ||
     (await getShopAIKeyEndpoint(
       config.provider as ShopAIKeyProvider,
       config.endpointMode as ShopAIKeyEndpointMode,
     ));
-  const endpoint =
-    config.endpoint ||
-    defaultEndpointForFeature(config.featureType as FeatureType);
+  const baseUrl = normalizeProviderBaseUrl(config.provider, configuredBaseUrl);
+  const endpointPath =
+    config.endpointPath ?? config.endpoint ?? defaultEndpointForConfig(config);
+  const finalUrl = joinUrl(baseUrl, endpointPath);
+
+  if (config.provider === "google_genai" && !config.requestTemplate) {
+    throw new ProviderError(
+      "Google GenAI config requires requestTemplate or endpointPath/body mapping. Please configure it in Settings.",
+      400,
+      safeDebug({
+        config,
+        baseUrl,
+        endpointPath,
+        finalUrl,
+        message:
+          "Google GenAI config requires requestTemplate or endpointPath/body mapping. Please configure it in Settings.",
+      }),
+    );
+  }
+
   const requestBody =
     parseJsonTemplate(config.requestTemplate, {
       ...payload,
       modelId: config.modelId,
+      aspectRatio: payload.aspectRatio || "1:1",
+      size: payload.size || "1024x1024",
+      inputImageBase64: payload.inputImageBase64 || "",
     }) ??
     defaultPayloadForFeature(
       config.featureType as FeatureType,
@@ -389,7 +467,7 @@ export async function callShopAIKey({
       isRecord(requestBody) && requestBody.__multipart === true
         ? buildMultipartBody(requestBody)
         : null;
-    const res = await fetch(joinUrl(baseUrl, endpoint), {
+    const res = await fetch(finalUrl, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -399,17 +477,65 @@ export async function callShopAIKey({
       signal: controller.signal,
     });
     const text = await res.text();
-    const raw = text ? JSON.parse(text) : {};
+    let raw: unknown = {};
+
+    try {
+      raw = text ? JSON.parse(text) : {};
+    } catch {
+      raw = text;
+    }
 
     if (!res.ok) {
       const message =
         getByPath(raw, "error.message") ||
         getByPath(raw, "message") ||
         `ShopAIKey request failed with status ${res.status}`;
-      throw new ProviderError(String(message), res.status, raw);
+      throw new ProviderError(
+        String(message),
+        res.status,
+        safeDebug({
+          config,
+          baseUrl,
+          endpointPath,
+          finalUrl,
+          responseStatus: res.status,
+          responseBody: raw,
+          message: String(message),
+        }),
+      );
     }
 
-    return normalizeExtractedResult(raw, expectedType, config.responsePath);
+    let normalized: GeneratedResult;
+
+    try {
+      normalized = normalizeExtractedResult(
+        raw,
+        expectedType,
+        config.responsePath,
+      );
+    } catch (parseError) {
+      const message =
+        parseError instanceof Error
+          ? parseError.message
+          : "Unable to parse ShopAIKey response";
+
+      throw new ProviderError(
+        message,
+        parseError instanceof ProviderError ? parseError.status : 502,
+        safeDebug({
+          config,
+          baseUrl,
+          endpointPath,
+          finalUrl,
+          responseStatus: res.status,
+          responseBody: raw,
+          message,
+        }),
+      );
+    }
+    normalized.providerInfo = toProviderPublicInfo(config);
+
+    return normalized;
   } catch (error) {
     if (error instanceof ProviderError) {
       throw error;
@@ -419,9 +545,19 @@ export async function callShopAIKey({
       throw new ProviderError("ShopAIKey request timed out", 408);
     }
 
+    const message =
+      error instanceof Error ? error.message : "ShopAIKey request failed";
+
     throw new ProviderError(
-      error instanceof Error ? error.message : "ShopAIKey request failed",
+      message,
       500,
+      safeDebug({
+        config,
+        baseUrl,
+        endpointPath,
+        finalUrl,
+        message,
+      }),
     );
   } finally {
     clearTimeout(timeout);
@@ -448,7 +584,9 @@ export async function generateFashionTryOn(input: {
 
   if (!config) {
     throw new ProviderError(
-      "No provider config found for try_on or image. Add a try_on config in Settings.",
+      input.configId
+        ? "Selected provider config was not found"
+        : "No provider config found for try_on or image. Add a try_on config in Settings.",
       404,
     );
   }
@@ -543,13 +681,20 @@ export async function generateContent(input: {
 export async function generateImage(input: {
   prompt: string;
   configId?: string;
+  providerConfigId?: string;
 }) {
-  const config = input.configId
-    ? await getProviderConfig(input.configId)
+  const selectedConfigId = input.providerConfigId || input.configId;
+  const config = selectedConfigId
+    ? await getProviderConfig(selectedConfigId)
     : await getDefaultProviderConfig("image");
 
   if (!config) {
-    throw new ProviderError("No provider config found for image", 404);
+    throw new ProviderError(
+      selectedConfigId
+        ? "Selected provider config was not found"
+        : "No provider config found for image",
+      404,
+    );
   }
 
   return callShopAIKey({
@@ -597,12 +742,42 @@ export async function generateVideo(input: {
 export async function generateModelImage(
   input: GenerateModelImageInput,
 ): Promise<GenerateModelImageResult> {
+  const config = input.configId
+    ? await getProviderConfig(input.configId)
+    : await getDefaultProviderConfig("model_generation");
+
+  if (!config) {
+    throw new ProviderError(
+      input.configId
+        ? "Selected provider config was not found"
+        : "No provider config found for model_generation",
+      404,
+    );
+  }
+
+  const result = await callShopAIKey({
+    config,
+    payload: { ...input },
+    expectedType: "image",
+    timeoutMs: HEAVY_IMAGE_TIMEOUT_MS,
+  });
+  const imageUrl = result.url || result.base64;
+
+  if (!imageUrl) {
+    throw new ProviderError(
+      "Model generation response did not include image data",
+      502,
+      result.raw,
+    );
+  }
+
   return {
-    imageUrl: "/placeholders/model-ai-placeholder.svg",
+    imageUrl,
     prompt: input.prompt,
     raw: {
-      provider: "phase_2_placeholder",
+      provider: "shopaikey",
       input,
     },
+    providerInfo: result.providerInfo,
   };
 }

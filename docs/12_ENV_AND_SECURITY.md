@@ -111,3 +111,9 @@ npm install -D @types/fluent-ffmpeg
 ```
 
 Máy local cần cài ffmpeg binary hoặc dùng package phù hợp.
+
+## 6. Pricing metadata security
+
+Model pricing shown in the UI is informational metadata stored in `ModelProviderConfig`. It is user-configured, editable in Settings, and not guaranteed realtime.
+
+Do not hardcode prices in frontend generation code. Do not use estimated pricing text for billing or accounting.

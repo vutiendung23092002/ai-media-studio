@@ -28,6 +28,7 @@ const baseModelSchema = z.object({
 const aiModelSchema = baseModelSchema.extend({
   source: z.literal("ai_generated"),
   prompt: z.string().trim().optional(),
+  providerConfigId: z.string().trim().optional(),
 });
 
 function serializeModel(model: {
@@ -164,6 +165,7 @@ export async function createAiPlaceholderModelProfile(input: unknown) {
     bodyShape: parsed.bodyShape,
     prompt,
     note: parsed.note,
+    configId: parsed.providerConfigId,
   });
 
   const model = await db.aiModelProfile.create({

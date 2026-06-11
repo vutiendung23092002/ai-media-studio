@@ -104,7 +104,15 @@ model ModelProviderConfig {
   provider        String   // openai | anthropic | google_genai
   endpointMode    String   // api | direct
   baseUrl         String?  // optional override, otherwise read from AppSetting/env endpoint map
-  modelId         String
+  modelId         String?
+  displayName     String?
+  estimatedPrice  String?  // informational only, user-configured
+  pricePerImage   Float?
+  priceCurrency   String?  // USD | credits | ...
+  priceUnit       String?  // image | video | audio | 1k tokens
+  qualityLabel    String?  // cheap | balanced | high quality
+  sortOrder       Int?
+  endpointPath    String?  // optional path appended to baseUrl
   endpoint        String?
   requestTemplate String?  // JSON string
   responsePath    String?
@@ -176,3 +184,20 @@ facebook
 tiktok
 youtube
 ```
+
+## 5. Model pricing metadata
+
+`ModelProviderConfig` stores optional pricing fields for UI display:
+
+```txt
+displayName
+estimatedPrice
+pricePerImage
+priceCurrency
+priceUnit
+qualityLabel
+sortOrder
+endpointPath
+```
+
+Pricing is informational only. It is entered or edited by the user in Settings and is not guaranteed to match realtime ShopAIKey pricing. Generation logic must not hardcode prices.

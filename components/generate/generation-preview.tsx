@@ -4,6 +4,7 @@ import { Copy, Download, Save } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import type { ProviderConfigPublicInfo } from "@/lib/provider-config-types";
 
 export type TryOnResult = {
   imageUrl?: string;
@@ -11,6 +12,7 @@ export type TryOnResult = {
   mimeType?: string;
   prompt: string;
   promptPreset: string;
+  provider?: ProviderConfigPublicInfo;
   model: {
     id: string;
     name: string;
@@ -24,7 +26,6 @@ export type TryOnResult = {
 
 type GenerationPreviewProps = {
   result: TryOnResult | null;
-  providerLabel?: string;
   saving?: boolean;
   saveMessage?: string;
   onSave: () => void;
@@ -50,7 +51,6 @@ function downloadBase64(result: TryOnResult) {
 
 export function GenerationPreview({
   result,
-  providerLabel,
   saving,
   saveMessage,
   onSave,
@@ -79,9 +79,16 @@ export function GenerationPreview({
               {result.model.name}
             </span>
             <span className="text-textMuted">
-              {providerLabel || "Default provider config"} /{" "}
-              {result.promptPreset}
+              {result.provider?.displayName ||
+                result.provider?.modelId ||
+                "Default provider config"}{" "}
+              / {result.promptPreset}
             </span>
+            {result.provider?.estimatedPrice ? (
+              <span className="text-xs text-neonCyan">
+                Estimated: {result.provider.estimatedPrice}
+              </span>
+            ) : null}
           </div>
 
           <div className="max-h-44 overflow-auto rounded-lg border border-panelBorder bg-black/20 p-3 text-xs leading-5 text-textMuted">
@@ -102,7 +109,9 @@ export function GenerationPreview({
                 type="button"
                 variant="secondary"
                 icon={<Copy size={16} />}
-                onClick={() => void navigator.clipboard.writeText(result.imageUrl || "")}
+                onClick={() =>
+                  void navigator.clipboard.writeText(result.imageUrl || "")
+                }
               >
                 Copy media URL
               </Button>

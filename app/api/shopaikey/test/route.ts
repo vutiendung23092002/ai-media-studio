@@ -21,6 +21,14 @@ export async function POST(request: Request) {
         endpointMode: input.endpointMode,
         baseUrl: input.baseUrl || null,
         modelId: input.modelId,
+        displayName: null,
+        estimatedPrice: null,
+        pricePerImage: null,
+        priceCurrency: null,
+        priceUnit: null,
+        qualityLabel: null,
+        sortOrder: null,
+        endpointPath: null,
         endpoint: null,
         requestTemplate: null,
         responsePath: null,
@@ -44,6 +52,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         error: error instanceof Error ? error.message : "ShopAIKey test failed",
+        debug: error instanceof ProviderError ? error.raw : undefined,
       },
       { status },
     );

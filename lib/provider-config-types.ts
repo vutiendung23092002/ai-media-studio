@@ -25,6 +25,14 @@ export type ProviderConfigDto = {
   endpointMode: string;
   baseUrl: string | null;
   modelId: string;
+  displayName: string | null;
+  estimatedPrice: string | null;
+  pricePerImage: number | null;
+  priceCurrency: string | null;
+  priceUnit: string | null;
+  qualityLabel: string | null;
+  sortOrder: number | null;
+  endpointPath: string | null;
   endpoint: string | null;
   requestTemplate: string | null;
   responsePath: string | null;
@@ -32,4 +40,12 @@ export type ProviderConfigDto = {
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ProviderConfigPublicInfo = {
+  provider: string;
+  modelId: string;
+  endpointMode: string;
+  displayName: string | null;
+  estimatedPrice: string | null;
 };

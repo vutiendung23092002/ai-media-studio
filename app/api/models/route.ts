@@ -6,6 +6,7 @@ import {
   createUploadedModelProfile,
   listModelProfiles,
 } from "@/lib/model-profiles";
+import { ProviderError } from "@/lib/shopaikey";
 
 function errorResponse(message: string, status = 400) {
   return NextResponse.json({ ok: false, error: message }, { status });
@@ -65,7 +66,14 @@ export async function POST(request: Request) {
     }
 
     if (error instanceof Error) {
-      return errorResponse(error.message);
+      return NextResponse.json(
+        {
+          ok: false,
+          error: error.message,
+          debug: error instanceof ProviderError ? error.raw : undefined,
+        },
+        { status: error instanceof ProviderError ? error.status || 500 : 400 },
+      );
     }
 
     return errorResponse("Unable to create model profile", 500);
